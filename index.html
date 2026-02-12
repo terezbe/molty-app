@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Molty Dashboard</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    background: var(--tg-theme-bg-color, #0a0a0a);
+    color: var(--tg-theme-text-color, #e0e0e0);
+    min-height: 100vh;
+    direction: rtl;
+    padding: 12px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--tg-theme-hint-color, #333);
+    margin-bottom: 16px;
+  }
+  .header .avatar {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  .header .info h1 { font-size: 18px; }
+  .header .info .status {
+    font-size: 12px;
+    color: var(--tg-theme-hint-color, #888);
+  }
+  .status-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    background: #00ff88;
+    border-radius: 50%;
+    margin-left: 4px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab {
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--tg-theme-secondary-bg-color, #1a1a2e);
+    color: var(--tg-theme-hint-color, #888);
+    border: none;
+    transition: all 0.2s;
+  }
+  .tab.active {
+    background: var(--tg-theme-button-color, #00d4ff);
+    color: var(--tg-theme-button-text-color, #000);
+  }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: var(--tg-theme-secondary-bg-color, #111);
+    border-radius: 12px;
+    padding: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+    transition: transform 0.15s;
+  }
+  .card:active { transform: scale(0.98); }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .card-tag {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: bold;
+  }
+  .tag-active { background: #0a2e1a; color: #00ff88; }
+  .tag-waiting { background: #2e1a0a; color: #ff6b35; }
+  .tag-done { background: #0a1a2e; color: #4da6ff; }
+  .tag-todo { background: #1a1a1a; color: #888; }
+
+  .card-body {
+    font-size: 12px;
+    color: var(--tg-theme-hint-color, #999);
+    line-height: 1.5;
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--tg-theme-hint-color, #666);
+  }
+
+  .progress-bar {
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+
+  .quick-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .action-btn {
+    background: var(--tg-theme-secondary-bg-color, #1a1a2e);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 14px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--tg-theme-text-color, #e0e0e0);
+  }
+  .action-btn:active {
+    transform: scale(0.95);
+    background: var(--tg-theme-button-color, #00d4ff);
+    color: var(--tg-theme-button-text-color, #000);
+  }
+  .action-btn .icon { font-size: 24px; margin-bottom: 4px; }
+  .action-btn .label { font-size: 11px; }
+
+  .section-title {
+    font-size: 13px;
+    color: var(--tg-theme-hint-color, #888);
+    margin: 20px 0 10px;
+    font-weight: 600;
+  }
+
+  .timeline {
+    position: relative;
+    padding-right: 20px;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    right: 6px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgba(255,255,255,0.06);
+  }
+  .timeline-item {
+    position: relative;
+    padding: 8px 0;
+    font-size: 12px;
+  }
+  .timeline-item::before {
+    content: '';
+    position: absolute;
+    right: -18px;
+    top: 12px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--tg-theme-button-color, #00d4ff);
+  }
+  .timeline-time {
+    font-size: 10px;
+    color: var(--tg-theme-hint-color, #666);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="avatar">🪄</div>
+  <div class="info">
+    <h1>Molty</h1>
+    <div class="status"><span class="status-dot"></span> פעיל — MacBook</div>
+  </div>
+</div>
+
+<div class="tabs" id="tabs">
+  <button class="tab active" onclick="switchTab(this, 'tasks')">📋 משימות</button>
+  <button class="tab" onclick="switchTab(this, 'agents')">🤖 אג׳נטים</button>
+  <button class="tab" onclick="switchTab(this, 'calendar')">📅 יומן</button>
+  <button class="tab" onclick="switchTab(this, 'quick')">⚡ מהיר</button>
+</div>
+
+<!-- Tasks View -->
+<div id="view-tasks" class="view">
+  <div class="cards">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🔒 אבטחת מערכת</div>
+        <span class="card-tag tag-active">פעיל</span>
+      </div>
+      <div class="card-body">סיסמת Gateway, Firewall, GitHub 2FA</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:30%; background:#00ff88"></div></div>
+      <div class="card-footer"><span>3 פעולות נותרו</span><span>🔴 דחוף</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🖥️ מעבר לוורקסטיישן</div>
+        <span class="card-tag tag-waiting">מחכה</span>
+      </div>
+      <div class="card-body">OpenClaw + Obsidian Git + Google Calendar</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:15%; background:#ff6b35"></div></div>
+      <div class="card-footer"><span>תכנון</span><span>ארז מחליט תזמון</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📄 PDF שירותים לקובי</div>
+        <span class="card-tag tag-waiting">מחכה</span>
+      </div>
+      <div class="card-body">לוגו גדול יותר, שליחה למצלול</div>
+      <div class="card-footer"><span>עיצוב</span><span>🟡 בינוני</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">💰 דרישת תשלום ליאורה</div>
+        <span class="card-tag tag-todo">לעשות</span>
+      </div>
+      <div class="card-body">₪4,800</div>
+      <div class="card-footer"><span>כספים</span><span>תלוי</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🎹 Hand Instrument</div>
+        <span class="card-tag tag-done">checkpoint v1</span>
+      </div>
+      <div class="card-body">MediaPipe + Web Audio + Three.js fluid sim</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:70%; background:#4da6ff"></div></div>
+      <div class="card-footer"><span>פרויקט יצירתי</span><span>LED Pi integration</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Agents View -->
+<div id="view-agents" class="view" style="display:none">
+  <div class="cards">
+    <div class="card" style="border-color:#00ff88">
+      <div class="card-header">
+        <div class="card-title">🔍 מחקר ממשק</div>
+        <span class="card-tag tag-done">הושלם</span>
+      </div>
+      <div class="card-body">3 concepts: Mission Control, Split Stream, Canvas Mind</div>
+      <div class="card-footer"><span>3:52 דקות</span><span>PDF נשלח ✅</span></div>
+    </div>
+    <div class="card" style="border-color: rgba(255,255,255,0.06)">
+      <div class="card-header">
+        <div class="card-title">🪄 Molty (ראשי)</div>
+        <span class="card-tag tag-active">פעיל</span>
+      </div>
+      <div class="card-body">שיחה עם ארז — טלגרם</div>
+      <div class="card-footer"><span>claude-opus-4</span><span>context 100%</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Calendar View -->
+<div id="view-calendar" class="view" style="display:none">
+  <div class="section-title">היום — יום חמישי 12.2</div>
+  <div class="timeline">
+    <div class="timeline-item">
+      <div><b>מוסררה</b></div>
+      <div class="timeline-time">כל היום</div>
+    </div>
+  </div>
+
+  <div class="section-title">שבת 15.2</div>
+  <div class="timeline">
+    <div class="timeline-item">
+      <div><b>לבטל גרוק</b></div>
+      <div class="timeline-time">12:00 - 13:00</div>
+    </div>
+    <div class="timeline-item">
+      <div><b>הפעלה בית היוצר ערב</b></div>
+      <div class="timeline-time">16:00 - 17:00</div>
+    </div>
+    <div class="timeline-item">
+      <div><b>טובה גרטנר</b></div>
+      <div class="timeline-time">19:00 - 23:00 (Google)</div>
+    </div>
+  </div>
+
+  <div class="section-title">ראשון 16.2</div>
+  <div class="timeline">
+    <div class="timeline-item">
+      <div><b>בניני האומה — ליאור משוריין</b></div>
+      <div class="timeline-time">08:00 - 20:00</div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions View -->
+<div id="view-quick" class="view" style="display:none">
+  <div class="quick-actions">
+    <div class="action-btn" onclick="sendAction('מה ביומן היום?')">
+      <div class="icon">📅</div>
+      <div class="label">יומן היום</div>
+    </div>
+    <div class="action-btn" onclick="sendAction('תזכורת בעוד שעה')">
+      <div class="icon">⏰</div>
+      <div class="label">תזכורת</div>
+    </div>
+    <div class="action-btn" onclick="sendAction('מה הסטטוס של הסאב-אג׳נטים?')">
+      <div class="icon">🤖</div>
+      <div class="label">סטטוס</div>
+    </div>
+    <div class="action-btn" onclick="sendAction('תעשה לי סיכום יומי')">
+      <div class="icon">📋</div>
+      <div class="label">סיכום</div>
+    </div>
+    <div class="action-btn" onclick="sendAction('חפש באינטרנט')">
+      <div class="icon">🔍</div>
+      <div class="label">חיפוש</div>
+    </div>
+    <div class="action-btn" onclick="sendAction('תבדוק אבטחה')">
+      <div class="icon">🔒</div>
+      <div class="label">אבטחה</div>
+    </div>
+  </div>
+
+  <div class="section-title">תזכורות קרובות</div>
+  <div class="cards">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📞 פולואפ רונית — סילבוס</div>
+        <span class="card-tag tag-waiting">מחר 08:00</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📽️ בדיקת מקרן פורים</div>
+        <span class="card-tag tag-todo">3.3</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Initialize Telegram Web App
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor('#0a0a0a');
+    tg.setBackgroundColor('#0a0a0a');
+  }
+
+  function switchTab(el, viewName) {
+    // Update tabs
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    
+    // Update views
+    document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+    document.getElementById('view-' + viewName).style.display = 'block';
+    
+    // Haptic feedback
+    if (tg?.HapticFeedback) tg.HapticFeedback.selectionChanged();
+  }
+
+  function sendAction(text) {
+    if (tg) {
+      tg.sendData(JSON.stringify({ action: 'message', text: text }));
+    } else {
+      alert('Demo: ' + text);
+    }
+    if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+  }
+</script>
+
+</body>
+</html>
